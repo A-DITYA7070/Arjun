@@ -1,0 +1,94 @@
+target:
+  url: ""
+  scope: []
+
+proxy:
+  enabled: true
+  host: "127.0.0.1"
+  port: 8080
+  ssl_verify: false
+
+llm:
+  active_provider: "ollama"
+
+  providers:
+    ollama:
+      base_url: "http://localhost:11434"
+      model: "llama3.1:8b"
+      temperature: 0.3
+
+    groq:
+      api_key: "${GROQ_API_KEY}"
+      model: "llama-3.1-70b-versatile"
+      temperature: 0.3
+
+    openai_compat:
+      base_url: "http://localhost:1234/v1"
+      api_key: "not-needed"
+      model: "local-model"
+      temperature: 0.3
+
+  tasks:
+    recon_advisor: true
+    request_planner: true
+    confidence_scorer: true
+    manual_advisor: true
+    report_narrator: true
+
+  fallback_to_rules: true
+  timeout: 30
+
+scanner:
+  threads: 10
+  rate_limit: 50
+  wordlist: "wordlists/common-endpoints.txt"
+
+checks:
+  headers:
+    enabled: true
+    modules:
+      - csp
+      - hsts
+      - x_frame
+      - cors
+      - content_type
+      - referrer_policy
+      - permissions_policy
+      - cache_control
+      - cookie_flags
+      - server_info
+
+tools:
+  paths:
+    ffuf: "ffuf"
+    nuclei: "nuclei"
+    dirsearch: "dirsearch"
+    nikto: "nikto"
+    nmap: "nmap"
+    sqlmap: "sqlmap"
+
+  proxy_all: true
+  timeout: 300
+  max_concurrent: 3
+
+  nuclei:
+    mandatory: true
+    validate_all_findings: true
+    templates_path: "./nuclei-templates"
+    community_templates: true
+    severity_filter: ["info", "low", "medium", "high", "critical"]
+    tags: ["misconfig", "cve", "exposure", "default-login"]
+    rate_limit: 100
+
+  ffuf:
+    default_wordlist: "wordlists/common-endpoints.txt"
+    match_codes: [200, 201, 301, 302, 403]
+    rate: 50
+
+  llm_can_override: true
+
+reporting:
+  format: "html"
+  output_dir: "./reports"
+  include_evidence: true
+  include_screenshots: true

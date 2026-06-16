@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zero - Dimension</title>
+    <style>
+        :root {
+            --bg: #0d1117; --bg2: #161b22; --bg3: #1e242c;
+            --border: #30363d; --text: #c9d1d9; --dim: #8b949e;
+            --accent: #ff4444; --accent2: #ff6b6b; --red: #f85149; --orange: #d29922;
+            --green: #3fb950; --blue: #58a6ff; --bright-red: #ff4444;
+            --muzzle: #ffaa00;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh; overflow-x: hidden;
+        }
+
+        /* -- Header -- */
+        .header {
+            background: var(--bg2); border-bottom: 1px solid var(--border);
+            padding: 16px 24px; display: flex; align-items: center; gap: 24px;
+            position: relative; z-index: 10;
+        }
+        .header h1 {
+            color: var(--accent); font-size: 24px; white-space: nowrap;
+            letter-spacing: 1px; text-transform: uppercase;
+            text-shadow: 0 0 12px rgba(255,68,68,0.4);
+        }
+        .header h1 .dash { color: var(--dim); }
+        .header .badge {
+            background: var(--bg3); border: 1px solid var(--border);
+            padding: 4px 10px; border-radius: 12px; font-size: 11px; color: var(--dim);
+        }
+
+        /* -- Scan Animation Overlay -- */
+        .scan-animation-overlay {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 999; pointer-events: none;
+        }
+        .scan-animation-overlay.active { display: block; }
+
+        /* Muzzle flash */
+        .muzzle-flash {
+            position: fixed; border-radius: 50%;
+            background: radial-gradient(circle, #fff 0%, var(--muzzle) 30%, rgba(255,100,0,0.6) 60%, transparent 80%);
+            opacity: 0; pointer-events: none; z-index: 1001;
+        }
+
+        /* Bullet tracer */
+        .bullet-tracer {
+            position: fixed; height: 2px; border-radius: 2px;
+            background: linear-gradient(90deg, transparent, var(--muzzle), #fff);
+            opacity: 0; pointer-events: none; z-index: 1000;
+            box-shadow: 0 0 6px var(--muzzle), 0 0 12px rgba(255,170,0,0.3);
+        }
+
+        /* Shell casing */
+        .shell-casing {
+            position: fixed; width: 4px; height: 8px; border-radius: 1px;
+            background: linear-gradient(135deg, #d4a017, #b8860b);
+            opacity: 0; pointer-events: none; z-index: 1000;
+        }
+
+        /* Impact spark */
+        .impact-spark {
+            position: fixed; width: 3px; height: 3px; border-radius: 50%;
+            background: #fff; opacity: 0; pointer-events: none; z-index: 1000;
+            box-shadow: 0 0 4px var(--muzzle);
+        }
+
+        /* Gun icon in status bar when scanning */
+        .gun-icon {
+            display: none; font-size: 18px; animation: gunRecoil 0.15s ease-out;
+            filter: drop-shadow(0 0 4px rgba(255,68,68,0.5));
+        }
+        .gun-icon.firing { display: inline-block; }
+        @keyframes gunRecoil {
+            0% { transform: translateX(0) rotate(0deg); }
+            30% { transform: translateX(-4px) rotate(-8deg); }
+            100% { transform: translateX(0) rotate(0deg); }
+        }
+
+        /* Scan progress bar with bullet trail effect */
+        .scan-progress-bar {
+            height: 3px; background: var(--bg3); position: relative; overflow: hidden;
+            display: none;
+        }
+        .scan-progress-bar.active { display: block; }
+        .scan-progress-bar .fill {
+            height: 100%; width: 0%; transition: width 0.5s ease;
+            background: linear-gradient(90deg, var(--accent), var(--muzzle), #fff);
+            position: relative;
+            box-shadow: 0 0 8px var(--accent), 0 0 16px rgba(255,68,68,0.3);
+        }
+        .scan-progress-bar .fill::after {
+            content: ''; position: absolute; right: 0; top: -3px;
+            width: 8px; height: 9px; border-radius: 50%;
+            background: #fff; box-shadow: 0 0 8px var(--muzzle), 0 0 16px var(--accent);
+            animation: bulletGlow 0.8s ease-in-out infinite;
+        }
+        @keyframes bulletGlow {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.3); }
+        }
+
+        /* -- Config Panel -- */
+        .config {
+            background: var(--bg2); border-bottom: 1px solid var(--border);
+            padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+        }
+        .config label { color: var(--dim); font-size: 13px; white-space: nowrap; }
+        .config input, .config select {
+            background: var(--bg3); color: var(--text); border: 1px solid var(--border);
+            padding: 8px 12px; border-radius: 6px; font-size: 14px; outline: none;
+        }
+        .config input:focus, .config select:focus { border-color: var(--accent); }
+        .config input[type="text"], .config input[type="password"] { min-width: 300px; }
+        .config .checkbox-group { display: flex; gap: 16px; align-items: center; }
+        .config .checkbox-group label {
+            display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text);
+        }
+        .config .checkbox-group input[type="checkbox"] {
+            accent-color: var(--accent); width: 16px; height: 16px;
+        }
+        .btn {
+            padding: 8px 20px; border-radius: 6px; border: none;
+            font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .btn-primary {
+            background: var(--accent); color: #fff;
+            box-shadow: 0 0 12px rgba(255,68,68,0.3);
+        }
+        .btn-primary:hover {
+            background: var(--accent2);
+            box-shadow: 0 0 20px rgba(255,68,68,0.5);
+        }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+        .btn-primary.scanning {
+            animation: btnPulse 1.5s infinite;
+        }
+        @keyframes btnPulse {
+            0%,100% { box-shadow: 0 0 12px rgba(255,68,68,0.3); }
+            50% { box-shadow: 0 0 24px rgba(255,68,68,0.6); }
+        }
+        .btn-danger { background: var(--red); color: #fff; }
+
+        /* -- Status Bar -- */
+        .status-bar {
+            padding: 8px 24px; font-size: 13px; color: var(--dim);
+            background: var(--bg); border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .status-bar .dot {
+            width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+        }
+        .dot-idle { background: var(--dim); }
+        .dot-running { background: var(--green); animation: pulse 1.5s infinite; }
+        .dot-completed { background: var(--green); }
+        .dot-failed { background: var(--red); }
+        .dot-queued { background: var(--orange); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        /* -- Stats Grid -- */
+        .stats {
+            display: flex; gap: 12px; padding: 16px 24px; flex-wrap: wrap;
+        }
+        .stat-card {
+            background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; padding: 12px 20px; min-width: 120px;
+            text-align: center; flex: 1; transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .stat-card.hit {
+            border-color: var(--accent);
+            box-shadow: 0 0 12px rgba(255,68,68,0.2);
+            animation: cardHit 0.3s ease-out;
+        }
+        @keyframes cardHit {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        .stat-card .value { font-size: 28px; font-weight: 700; }
+        .stat-card .label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
+        .sev-critical { color: var(--bright-red); }
+        .sev-high { color: var(--red); }
+        .sev-medium { color: var(--orange); }
+        .sev-low { color: var(--blue); }
+        .sev-info { color: var(--dim); }
+
+        /* -- Content Area -- */
+        .content { padding: 0 24px 24px; }
+
+        /* -- Tabs -- */
+        .tabs {
+            display: flex; gap: 0; margin: 16px 0 0; border-bottom: 1px solid var(--border);
+        }
+        .tab {
+            padding: 10px 20px; cursor: pointer; color: var(--dim);
+            border-bottom: 2px solid transparent; font-size: 14px; font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tab:hover { color: var(--text); }
+        .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        /* -- Findings Table -- */
+        .table-wrap { margin-top: 12px; overflow-x: auto; }
+        table {
+            width: 100%; border-collapse: collapse; font-size: 13px;
+        }
+        th {
+            background: var(--bg2); color: var(--accent); text-align: left;
+            padding: 10px 12px; font-weight: 600; position: sticky; top: 0;
+            border-bottom: 2px solid var(--border); white-space: nowrap;
+        }
+        td {
+            padding: 10px 12px; border-bottom: 1px solid var(--border);
+            max-width: 400px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        tr { cursor: pointer; transition: background 0.15s; }
+        tr:hover { background: var(--bg2); }
+        tr.selected { background: var(--bg3); }
+        /* Finding row slide-in */
+        tr.new-finding {
+            animation: findingSlideIn 0.4s ease-out;
+        }
+        @keyframes findingSlideIn {
+            0% { opacity: 0; transform: translateX(30px); }
+            100% { opacity: 1; transform: translateX(0); }
+        }
+        .sev-badge {
+            padding: 2px 10px; border-radius: 12px; font-size: 11px;
+            font-weight: 700; display: inline-block; text-transform: uppercase;
+        }
+        .sev-badge-critical { background: var(--bright-red); color: #fff; }
+        .sev-badge-high { background: var(--red); color: #fff; }
+        .sev-badge-medium { background: var(--orange); color: #000; }
+        .sev-badge-low { background: var(--blue); color: #fff; }
+        .sev-badge-info { background: #555; color: #ccc; }
+        .nuclei-yes { color: var(--green); font-weight: 700; }
+        .nuclei-no { color: var(--dim); }
+
+        /* -- Finding Detail Panel -- */
+        .detail-panel {
+            background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; padding: 20px; margin-top: 16px;
+            display: none;
+        }
+        .detail-panel.show { display: block; }
+        .detail-panel h3 { color: var(--accent); margin-bottom: 12px; font-size: 16px; }
+        .detail-grid {
+            display: grid; grid-template-columns: 140px 1fr;
+            gap: 8px 16px; font-size: 13px;
+        }
+        .detail-grid .lbl { color: var(--dim); font-weight: 600; }
+        .detail-section {
+            margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border);
+        }
+        .detail-section h4 { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+        .detail-section pre {
+            background: var(--bg); padding: 12px; border-radius: 6px;
+            font-size: 13px; white-space: pre-wrap; word-break: break-word;
+            font-family: 'Consolas', 'Monaco', monospace; line-height: 1.5;
+        }
+
+        /* -- History Tab -- */
+        .history-list { margin-top: 12px; }
+        .history-item {
+            background: var(--bg2); border: 1px solid var(--border);
+            border-radius: 8px; padding: 14px 18px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; transition: border-color 0.2s;
+        }
+        .history-item:hover { border-color: var(--accent); }
+        .history-item .target { font-weight: 600; color: var(--accent); }
+        .history-item .meta { color: var(--dim); font-size: 12px; }
+
+        /* -- Empty State -- */
+        .empty-state {
+            text-align: center; padding: 60px 20px; color: var(--dim);
+        }
+        .empty-state h3 { font-size: 18px; margin-bottom: 8px; color: var(--text); }
+
+        /* -- Responsive -- */
+        @media (max-width: 768px) {
+            .config { flex-direction: column; }
+            .config input[type="text"], .config input[type="password"] { min-width: unset; width: 100%; }
+            .stats { gap: 8px; }
+            .stat-card { min-width: 80px; padding: 8px 12px; }
+            .stat-card .value { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Scan Animation Overlay -->
+<div class="scan-animation-overlay" id="scan-overlay"></div>
+
+<!-- Header -->
+<div class="header">
+    <h1>ZERO <span class="dash">-</span> DIMENSION</h1>
+    <span class="badge">Automated Security Assessment Scanner v0.1.0</span>
+    <span class="badge" id="api-status">API: checking...</span>
+</div>
+
+<!-- Scan Progress Bar -->
+<div class="scan-progress-bar" id="progress-bar">
+    <div class="fill" id="progress-fill"></div>
+</div>
+
+<!-- Config Panel -->
+<div class="config">
+    <div>
+        <label>Target</label><br>
+        <input type="text" id="target" placeholder="https://target.com" value="https://">
+    </div>
+    <div>
+        <label>LLM Provider</label><br>
+        <select id="llm-provider">
+            <option value="ollama">Ollama</option>
+            <option value="groq">Groq</option>
+            <option value="openai_compat">OpenAI Compatible</option>
+            <option value="azure">Azure</option>
+        </select>
+    </div>
+    <div class="checkbox-group">
+        <label><input type="checkbox" id="no-llm"> No LLM</label>
+        <label><input type="checkbox" id="no-nuclei"> No Nuclei</label>
+        <label><input type="checkbox" id="no-auth"> No Auth Checks</label>
+        <label><input type="checkbox" id="proxy-enabled" checked> Burp Proxy</label>
+    </div>
+    <button class="btn btn-primary" id="scan-btn" onclick="launchScan()">FIRE SCAN</button>
+    <button class="btn" style="background:var(--bg3);color:var(--dim);border:1px solid var(--border);" onclick="toggleAuthPanel()">Auth Creds</button>
+</div>
+
+<!-- Auth Credentials Panel (collapsible) -->
+<div class="config" id="auth-panel" style="display:none; border-top:none; background:var(--bg3); flex-wrap:wrap; gap:10px;">
+    <div>
+        <label>Username</label><br>
+        <input type="text" id="auth-username" placeholder="admin" style="min-width:140px;">
+    </div>
+    <div>
+        <label>Password</label><br>
+        <input type="password" id="auth-password" placeholder="password" style="min-width:140px;">
+    </div>
+    <div>
+        <label>Session Cookie</label><br>
+        <input type="text" id="auth-cookie" placeholder="PHPSESSID=abc123" style="min-width:200px;">
+    </div>
+    <div>
+        <label>Access Token</label><br>
+        <input type="text" id="auth-token" placeholder="eyJhbG..." style="min-width:200px;">
+    </div>
+    <div>
+        <label>Login URL</label><br>
+        <input type="text" id="auth-login-url" placeholder="https://target.com/login" style="min-width:220px;">
+    </div>
+    <div>
+        <label>Logout URL</label><br>
+        <input type="text" id="auth-logout-url" placeholder="/logout" style="min-width:150px;">
+    </div>
+    <div>
+        <label>Reset URL</label><br>
+        <input type="text" id="auth-reset-url" placeholder="/forgot-password" style="min-width:150px;">
+    </div>
+    <div>
+        <label>MFA URL</label><br>
+        <input type="text" id="auth-mfa-url" placeholder="/mfa/verify" style="min-width:150px;">
+    </div>
+</div>
+
+<!-- Status Bar -->
+<div class="status-bar">
+    <span class="dot dot-idle" id="status-dot"></span>
+    <span class="gun-icon" id="gun-icon">&#x1F52B;</span>
+    <span id="status-text">Ready - Load your target and fire</span>
+</div>
+
+<!-- Stats -->
+<div class="stats">
+    <div class="stat-card" id="card-endpoints"><div class="value" id="stat-endpoints">0</div><div class="label">Endpoints</div></div>
+    <div class="stat-card" id="card-total"><div class="value" id="stat-total">0</div><div class="label">Findings</div></div>
+    <div class="stat-card" id="card-critical"><div class="value sev-critical" id="stat-critical">0</div><div class="label">Critical</div></div>
+    <div class="stat-card" id="card-high"><div class="value sev-high" id="stat-high">0</div><div class="label">High</div></div>
+    <div class="stat-card" id="card-medium"><div class="value sev-medium" id="stat-medium">0</div><div class="label">Medium</div></div>
+    <div class="stat-card" id="card-low"><div class="value sev-low" id="stat-low">0</div><div class="label">Low</div></div>
+    <div class="stat-card" id="card-info"><div class="value sev-info" id="stat-info">0</div><div class="label">Info</div></div>
+    <div class="stat-card" id="card-suppressed"><div class="value" style="color:var(--dim)" id="stat-suppressed">0</div><div class="label">Suppressed</div></div>
+</div>
+
+<!-- Tabs -->
+<div class="content">
+    <div class="tabs" id="main-tabs">
+        <div class="tab active" onclick="switchTab('findings')">Findings</div>
+        <div class="tab" onclick="switchTab('history')">Scan History</div>
+        <div class="tab" onclick="switchTab('tools')">Tools</div>
+    </div>
+
+    <!-- Findings Tab -->
+    <div id="tab-findings">
+        <!-- Category sub-tabs -->
+        <div class="tabs" id="category-tabs" style="margin-top:0; border-bottom: 1px solid var(--border);">
+            <div class="tab active" onclick="switchCategory('all')">All</div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th><th>Severity</th><th>Confidence</th><th>Category</th>
+                        <th>Title</th><th>URL</th><th>Check ID</th><th>Nuclei</th>
+                    </tr>
+                </thead>
+                <tbody id="findings-table"></tbody>
+            </table>
+        </div>
+        <div id="empty-findings" class="empty-state">
+            <h3>No targets hit yet</h3>
+            <p>Load a target URL and fire a scan to start hunting.</p>
+        </div>
+
+        <!-- Detail Panel -->
+        <div class="detail-panel" id="detail-panel">
+            <h3 id="detail-title">Finding Details</h3>
+            <div class="detail-grid">
+                <span class="lbl">Severity</span><span id="detail-severity"></span>
+                <span class="lbl">Confidence</span><span id="detail-confidence"></span>
+                <span class="lbl">Category</span><span id="detail-category"></span>
+                <span class="lbl">URL</span><span id="detail-url"></span>
+                <span class="lbl">Check ID</span><span id="detail-check-id"></span>
+                <span class="lbl">Nuclei</span><span id="detail-nuclei"></span>
+            </div>
+            <div class="detail-section">
+                <h4>Description</h4>
+                <pre id="detail-description"></pre>
+            </div>
+            <div class="detail-section">
+                <h4>Evidence</h4>
+                <pre id="detail-evidence"></pre>
+            </div>
+            <div class="detail-section">
+                <h4>Remediation</h4>
+                <pre id="detail-remediation"></pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Tab -->
+    <div id="tab-history" style="display:none">
+        <div class="history-list" id="history-list"></div>
+        <div id="empty-history" class="empty-state">
+            <h3>No scan history</h3>
+            <p>Completed scans will appear here.</p>
+        </div>
+    </div>
+
+    <!-- Tools Tab -->
+    <div id="tab-tools" style="display:none">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Tool</th><th>Binary</th><th>Status</th><th>Required</th></tr></thead>
+                <tbody id="tools-table"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let currentScanId = null;
+let pollInterval = null;
+let findingsCache = [];
+let activeCategory = 'all';
+let isScanning = false;
+let gunAnimInterval = null;
+let progressPhase = 0;
+let prevFindingsCount = 0;
+
+const CATEGORY_LABELS = {
+    'headers': 'Header Security',
+    'auth': 'Authentication',
+    'wordpress': 'WordPress',
+    'jwt': 'JWT Security',
+    'general': 'General',
+};
+
+const PHASE_PROGRESS = {
+    'Initializing': 5,
+    'Loading configuration': 8,
+    'Initializing scan engine': 10,
+    'Phase 1': 20,
+    'Recon done': 30,
+    'Phase 2': 35,
+    'Phase 3:': 45,
+    'Phase 3.5': 50,
+    'Phase 3.6': 58,
+    'Phase 4': 65,
+    'Phase 5': 80,
+    'Phase 6': 90,
+    'Scan completed': 100,
+};
+
+function toggleAuthPanel() {
+    const panel = document.getElementById('auth-panel');
+    panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+}
+
+// ============================================
+//  GUN SHOOTING ANIMATION ENGINE
+// ============================================
+
+function createMuzzleFlash(x, y) {
+    const overlay = document.getElementById('scan-overlay');
+    const flash = document.createElement('div');
+    flash.className = 'muzzle-flash';
+    flash.style.left = (x - 20) + 'px';
+    flash.style.top = (y - 20) + 'px';
+    flash.style.width = '40px';
+    flash.style.height = '40px';
+    overlay.appendChild(flash);
+
+    flash.animate([
+        { opacity: 1, transform: 'scale(0.3)' },
+        { opacity: 0.9, transform: 'scale(1.2)' },
+        { opacity: 0, transform: 'scale(0.5)' },
+    ], { duration: 120, easing: 'ease-out' });
+
+    setTimeout(function() { flash.remove(); }, 150);
+}
+
+function createBulletTracer(startX, startY, endX, endY) {
+    const overlay = document.getElementById('scan-overlay');
+    const tracer = document.createElement('div');
+    tracer.className = 'bullet-tracer';
+
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    const length = Math.sqrt(dx*dx + dy*dy);
+
+    tracer.style.left = startX + 'px';
+    tracer.style.top = startY + 'px';
+    tracer.style.width = '0px';
+    tracer.style.transform = 'rotate(' + angle + 'deg)';
+    tracer.style.transformOrigin = '0 50%';
+    overlay.appendChild(tracer);
+
+    tracer.animate([
+        { opacity: 0.9, width: '0px' },
+        { opacity: 1, width: Math.min(length, 80) + 'px', offset: 0.3 },
+        { opacity: 0.6, width: Math.min(length, 40) + 'px' },
+        { opacity: 0, width: '0px' },
+    ], { duration: 250, easing: 'ease-out' });
+
+    setTimeout(function() { tracer.remove(); }, 280);
+}
+
+function createShellCasing(x, y) {
+    var overlay = document.getElementById('scan-overlay');
+    var shell = document.createElement('div');
+    shell.className = 'shell-casing';
+    shell.style.left = x + 'px';
+    shell.style.top = y + 'px';
+    overlay.appendChild(shell);
+
+    var ejectX = (Math.random() - 0.5) * 40;
+    var ejectY = -30 - Math.random() * 20;
+
+    shell.animate([
+        { opacity: 1, transform: 'translate(0,0) rotate(0deg)' },
+        { opacity: 0.9, transform: 'translate(' + ejectX + 'px,' + ejectY + 'px) rotate(180deg)', offset: 0.4 },
+        { opacity: 0, transform: 'translate(' + (ejectX*1.5) + 'px,' + (ejectY + 80) + 'px) rotate(400deg)' },
+    ], { duration: 600, easing: 'ease-in' });
+
+    setTimeout(function() { shell.remove(); }, 650);
+}
+
+function createImpactSparks(x, y, count) {
+    var overlay = document.getElementById('scan-overlay');
+    for (var i = 0; i < count; i++) {
+        var spark = document.createElement('div');
+        spark.className = 'impact-spark';
+        spark.style.left = x + 'px';
+        spark.style.top = y + 'px';
+        overlay.appendChild(spark);
+
+        var angle = Math.random() * Math.PI * 2;
+        var dist = 15 + Math.random() * 30;
+        var sx = Math.cos(angle) * dist;
+        var sy = Math.sin(angle) * dist;
+
+        spark.animate([
+            { opacity: 1, transform: 'translate(0,0) scale(1)' },
+            { opacity: 0, transform: 'translate(' + sx + 'px,' + sy + 'px) scale(0)' },
+        ], { duration: 200 + Math.random() * 200, easing: 'ease-out' });
+
+        (function(s) {
+            setTimeout(function() { s.remove(); }, 450);
+        })(spark);
+    }
+}
+
+function fireGunShot() {
+    if (!isScanning) return;
+
+    // Pick a random source point (left side of screen) and target (somewhere on the page)
+    var startX = 10 + Math.random() * 60;
+    var startY = 70 + Math.random() * 40;
+    var endX = 200 + Math.random() * (window.innerWidth - 300);
+    var endY = 150 + Math.random() * (window.innerHeight - 250);
+
+    createMuzzleFlash(startX, startY);
+    createBulletTracer(startX, startY, endX, endY);
+    createShellCasing(startX + 15, startY - 5);
+
+    setTimeout(function() {
+        createImpactSparks(endX, endY, 4 + Math.floor(Math.random() * 4));
+    }, 100);
+}
+
+function startGunAnimation() {
+    isScanning = true;
+    var overlay = document.getElementById('scan-overlay');
+    overlay.classList.add('active');
+    document.getElementById('gun-icon').classList.add('firing');
+    document.getElementById('progress-bar').classList.add('active');
+    document.getElementById('scan-btn').classList.add('scanning');
+
+    // Single shot to kick off
+    fireGunShot();
+
+    // Periodic single shots during scan
+    gunAnimInterval = setInterval(function() {
+        if (!isScanning) {
+            clearInterval(gunAnimInterval);
+            return;
+        }
+        fireGunShot();
+    }, 2500 + Math.random() * 2000);
+}
+
+function stopGunAnimation() {
+    isScanning = false;
+    if (gunAnimInterval) {
+        clearInterval(gunAnimInterval);
+        gunAnimInterval = null;
+    }
+    document.getElementById('scan-overlay').classList.remove('active');
+    document.getElementById('gun-icon').classList.remove('firing');
+    document.getElementById('scan-btn').classList.remove('scanning');
+
+    // Final burst
+    setTimeout(function() {
+        document.getElementById('progress-bar').classList.remove('active');
+    }, 1000);
+}
+
+function updateProgressBar(progressText) {
+    var fill = document.getElementById('progress-fill');
+    var pct = 0;
+    var keys = Object.keys(PHASE_PROGRESS);
+    for (var i = 0; i < keys.length; i++) {
+        if (progressText.indexOf(keys[i]) !== -1) {
+            pct = PHASE_PROGRESS[keys[i]];
+        }
+    }
+    if (pct > progressPhase) {
+        progressPhase = pct;
+        fill.style.width = pct + '%';
+    }
+}
+
+// Animate stat card when value changes ("hit" effect)
+function animateStatHit(cardId) {
+    var card = document.getElementById(cardId);
+    if (card) {
+        card.classList.remove('hit');
+        void card.offsetWidth; // force reflow
+        card.classList.add('hit');
+        setTimeout(function() { card.classList.remove('hit'); }, 500);
+    }
+}
+
+// ============================================
+//  API HELPERS
+// ============================================
+
+async function apiGet(path) {
+    try {
+        const r = await fetch(API + path);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return await r.json();
+    } catch (e) {
+        console.error('API GET error:', e);
+        return null;
+    }
+}
+
+async function apiPost(path, data) {
+    try {
+        const r = await fetch(API + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        return await r.json();
+    } catch (e) {
+        console.error('API POST error:', e);
+        return null;
+    }
+}
+
+// -- Health Check --
+async function checkHealth() {
+    const data = await apiGet('/health');
+    const el = document.getElementById('api-status');
+    if (data && data.status === 'ok') {
+        el.textContent = 'API: connected';
+        el.style.background = '#1a3a1a';
+        el.style.borderColor = '#3fb950';
+        el.style.color = '#3fb950';
+    } else {
+        el.textContent = 'API: disconnected';
+        el.style.background = '#3a1a1a';
+        el.style.borderColor = '#f85149';
+        el.style.color = '#f85149';
+    }
+}
+
+// -- Launch Scan --
+async function launchScan() {
+    const target = document.getElementById('target').value.trim();
+    if (!target || target === 'https://') {
+        alert('Enter a target URL');
+        return;
+    }
+
+    const btn = document.getElementById('scan-btn');
+    btn.disabled = true;
+    btn.textContent = 'FIRING...';
+    setStatus('running', 'Target locked -- firing scan...');
+    progressPhase = 0;
+    prevFindingsCount = 0;
+    document.getElementById('progress-fill').style.width = '0%';
+
+    // Clear previous
+    findingsCache = [];
+    document.getElementById('findings-table').innerHTML = '';
+    document.getElementById('detail-panel').classList.remove('show');
+    document.getElementById('empty-findings').style.display = 'none';
+    resetStats();
+
+    // Start gun animation
+    startGunAnimation();
+
+    // Gather auth credentials
+    const creds = {
+        username: document.getElementById('auth-username').value.trim(),
+        password: document.getElementById('auth-password').value,
+        session_cookie: document.getElementById('auth-cookie').value.trim(),
+        access_token: document.getElementById('auth-token').value.trim(),
+        login_url: document.getElementById('auth-login-url').value.trim(),
+        logout_url: document.getElementById('auth-logout-url').value.trim(),
+        password_reset_url: document.getElementById('auth-reset-url').value.trim(),
+        mfa_url: document.getElementById('auth-mfa-url').value.trim(),
+    };
+    const hasCreds = creds.username || creds.session_cookie || creds.access_token;
+
+    const payload = {
+        target: target,
+        proxy_enabled: document.getElementById('proxy-enabled').checked,
+        proxy_port: 8080,
+        llm_provider: document.getElementById('llm-provider').value,
+        no_llm: document.getElementById('no-llm').checked,
+        no_nuclei: document.getElementById('no-nuclei').checked,
+        no_auth: document.getElementById('no-auth').checked,
+        credentials: hasCreds ? creds : null,
+    };
+
+    const resp = await apiPost('/scan', payload);
+    if (resp && resp.scan_id) {
+        currentScanId = resp.scan_id;
+        startPolling();
+    } else {
+        setStatus('failed', 'Failed to launch scan');
+        btn.disabled = false;
+        btn.textContent = 'FIRE SCAN';
+        stopGunAnimation();
+    }
+}
+
+// -- Polling --
+function startPolling() {
+    if (pollInterval) clearInterval(pollInterval);
+    pollInterval = setInterval(pollStatus, 2000);
+}
+
+async function pollStatus() {
+    if (!currentScanId) return;
+
+    const data = await apiGet('/burp/scan/' + currentScanId + '/status');
+    if (!data) return;
+
+    const status = data.status;
+    const progress = data.progress || '';
+    const counts = data.severity_counts || {};
+    const total = data.findings_count || 0;
+
+    setStatus(status, progress);
+    updateStats(counts, total);
+    updateProgressBar(progress);
+
+    prevFindingsCount = total;
+
+    if (status === 'completed' || status === 'failed') {
+        clearInterval(pollInterval);
+        pollInterval = null;
+        document.getElementById('scan-btn').disabled = false;
+        document.getElementById('scan-btn').textContent = 'FIRE SCAN';
+
+        stopGunAnimation();
+
+        if (status === 'completed') {
+            setStatus('completed', 'Target neutralized -- ' + total + ' findings');
+            loadFindings();
+            loadHistory();
+        }
+    }
+}
+
+// -- Load Findings --
+async function loadFindings() {
+    const data = await apiGet('/burp/scan/' + currentScanId);
+    if (!data) return;
+
+    findingsCache = data.findings || [];
+    const endpoints = data.endpoints_count || 0;
+    const suppressed = data.suppressed || 0;
+
+    document.getElementById('stat-endpoints').textContent = endpoints;
+    document.getElementById('stat-suppressed').textContent = suppressed;
+
+    renderFindings(findingsCache);
+}
+
+function buildCategoryTabs(findings) {
+    const cats = {};
+    findings.forEach(f => {
+        const cat = f.category || 'general';
+        cats[cat] = (cats[cat] || 0) + 1;
+    });
+
+    const tabsEl = document.getElementById('category-tabs');
+    let html = '<div class="tab' + (activeCategory === 'all' ? ' active' : '') + '" onclick="switchCategory(\'all\')">All (' + findings.length + ')</div>';
+    Object.keys(cats).sort().forEach(cat => {
+        const label = CATEGORY_LABELS[cat] || cat.charAt(0).toUpperCase() + cat.slice(1);
+        const isActive = activeCategory === cat ? ' active' : '';
+        html += '<div class="tab' + isActive + '" onclick="switchCategory(\'' + cat + '\')">' + label + ' (' + cats[cat] + ')</div>';
+    });
+    tabsEl.innerHTML = html;
+}
+
+function switchCategory(cat) {
+    activeCategory = cat;
+    renderFindings(findingsCache);
+}
+
+function renderFindings(findings) {
+    const tbody = document.getElementById('findings-table');
+    const emptyEl = document.getElementById('empty-findings');
+
+    buildCategoryTabs(findings);
+
+    // Filter by active category
+    let filtered = findings;
+    if (activeCategory !== 'all') {
+        filtered = findings.filter(f => (f.category || 'general') === activeCategory);
+    }
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return;
+    }
+
+    emptyEl.style.display = 'none';
+
+    const order = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+    const sorted = [...filtered].sort((a, b) =>
+        (order[a.severity] || 5) - (order[b.severity] || 5)
+    );
+
+    tbody.innerHTML = sorted.map((f, i) => {
+        const sev = f.severity || 'info';
+        const cat = f.category || 'general';
+        const catLabel = CATEGORY_LABELS[cat] || cat.charAt(0).toUpperCase() + cat.slice(1);
+        const nuclei = f.nuclei_validated
+            ? '<span class="nuclei-yes">Y</span>'
+            : '<span class="nuclei-no">-</span>';
+        return '<tr class="new-finding" onclick="showDetail(' + i + ',\'' + activeCategory + '\')" id="row-' + i + '" style="animation-delay:' + (i*0.05) + 's">' +
+            '<td>' + (i + 1) + '</td>' +
+            '<td><span class="sev-badge sev-badge-' + sev + '">' + sev + '</span></td>' +
+            '<td>' + (f.confidence || 0) + '/100</td>' +
+            '<td><span style="color:var(--accent);font-size:11px;">' + escHtml(catLabel) + '</span></td>' +
+            '<td>' + escHtml(f.title || '') + '</td>' +
+            '<td>' + escHtml(f.url || '') + '</td>' +
+            '<td>' + escHtml(f.check_id || '') + '</td>' +
+            '<td>' + nuclei + '</td>' +
+            '</tr>';
+    }).join('');
+}
+
+// -- Show Finding Detail --
+function showDetail(index, category) {
+    const order = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+    let source = findingsCache;
+    if (category && category !== 'all') {
+        source = findingsCache.filter(f => (f.category || 'general') === category);
+    }
+    const sorted = [...source].sort((a, b) =>
+        (order[a.severity] || 5) - (order[b.severity] || 5)
+    );
+    const f = sorted[index];
+    if (!f) return;
+
+    // Highlight row
+    document.querySelectorAll('#findings-table tr').forEach(r => r.classList.remove('selected'));
+    const row = document.getElementById('row-' + index);
+    if (row) row.classList.add('selected');
+
+    const panel = document.getElementById('detail-panel');
+    panel.classList.add('show');
+
+    const cat = f.category || 'general';
+    const catLabel = CATEGORY_LABELS[cat] || cat.charAt(0).toUpperCase() + cat.slice(1);
+
+    document.getElementById('detail-title').textContent = f.title || '';
+    document.getElementById('detail-severity').innerHTML =
+        '<span class="sev-badge sev-badge-' + (f.severity || 'info') + '">' + (f.severity || '').toUpperCase() + '</span>';
+    document.getElementById('detail-confidence').textContent = (f.confidence || 0) + '/100';
+    document.getElementById('detail-category').textContent = catLabel;
+    document.getElementById('detail-url').textContent = f.url || '';
+    document.getElementById('detail-check-id').textContent = f.check_id || '';
+    document.getElementById('detail-nuclei').textContent = f.nuclei_validated ? 'Validated' : 'Not validated';
+    document.getElementById('detail-description').textContent = f.description || 'N/A';
+    document.getElementById('detail-evidence').textContent = f.evidence || 'N/A';
+    document.getElementById('detail-remediation').textContent = f.remediation || 'N/A';
+
+    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// -- Status & Stats --
+function setStatus(status, text) {
+    const dot = document.getElementById('status-dot');
+    dot.className = 'dot dot-' + status;
+    document.getElementById('status-text').textContent = text;
+}
+
+function updateStats(counts, total) {
+    var prevTotal = parseInt(document.getElementById('stat-total').textContent) || 0;
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-critical').textContent = counts.critical || 0;
+    document.getElementById('stat-high').textContent = counts.high || 0;
+    document.getElementById('stat-medium').textContent = counts.medium || 0;
+    document.getElementById('stat-low').textContent = counts.low || 0;
+    document.getElementById('stat-info').textContent = counts.info || 0;
+
+    // Animate cards that changed
+    if (total > prevTotal) animateStatHit('card-total');
+    if ((counts.critical || 0) > 0) animateStatHit('card-critical');
+    if ((counts.high || 0) > 0) animateStatHit('card-high');
+}
+
+function resetStats() {
+    ['endpoints', 'total', 'critical', 'high', 'medium', 'low', 'info', 'suppressed'].forEach(k => {
+        document.getElementById('stat-' + k).textContent = '0';
+    });
+}
+
+// -- Tabs --
+function switchTab(name) {
+    document.querySelectorAll('#main-tabs .tab').forEach(t => t.classList.remove('active'));
+    event.target.classList.add('active');
+
+    ['findings', 'history', 'tools'].forEach(t => {
+        document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+    });
+
+    if (name === 'history') loadHistory();
+    if (name === 'tools') loadTools();
+}
+
+// -- History --
+async function loadHistory() {
+    const data = await apiGet('/scans');
+    const list = document.getElementById('history-list');
+    const emptyEl = document.getElementById('empty-history');
+
+    if (!data || data.length === 0) {
+        list.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return;
+    }
+
+    emptyEl.style.display = 'none';
+    list.innerHTML = data.map(s =>
+        '<div class="history-item" onclick="loadHistoryScan(' + s.id + ')">' +
+        '<div><span class="target">' + escHtml(s.target) + '</span>' +
+        '<div class="meta">ID: ' + s.id + ' | Status: ' + s.status +
+        ' | Findings: ' + s.findings_count + '</div></div>' +
+        '<div class="meta">' + s.start_time + '</div>' +
+        '</div>'
+    ).join('');
+}
+
+async function loadHistoryScan(scanId) {
+    const data = await apiGet('/scans/' + scanId);
+    if (!data) return;
+
+    findingsCache = data.findings || [];
+    renderFindings(findingsCache);
+
+    const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+    findingsCache.forEach(f => {
+        if (counts.hasOwnProperty(f.severity)) counts[f.severity]++;
+    });
+    updateStats(counts, findingsCache.length);
+    document.getElementById('stat-endpoints').textContent = data.endpoints_count || '?';
+
+    setStatus('completed', 'Loaded scan #' + scanId + ' from history');
+    switchTab('findings');
+    document.querySelectorAll('#main-tabs .tab').forEach(t => {
+        t.classList.toggle('active', t.textContent.trim() === 'Findings');
+    });
+}
+
+// -- Tools --
+async function loadTools() {
+    const data = await apiGet('/tools');
+    const tbody = document.getElementById('tools-table');
+    if (!data) { tbody.innerHTML = '<tr><td colspan="4">Failed to load tools</td></tr>'; return; }
+
+    tbody.innerHTML = data.map(t => {
+        const status = t.installed
+            ? '<span style="color:var(--green)">Installed</span>'
+            : '<span style="color:var(--red)">Not found</span>';
+        const req = t.required ? '<span style="color:var(--orange)">Required</span>' : '-';
+        return '<tr><td><strong>' + escHtml(t.name) + '</strong></td>' +
+            '<td><code>' + escHtml(t.binary) + '</code></td>' +
+            '<td>' + status + '</td>' +
+            '<td>' + req + '</td></tr>';
+    }).join('');
+}
+
+// -- Util --
+function escHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+// -- Init --
+checkHealth();
+setInterval(checkHealth, 15000);
+loadHistory();
+loadTools();
+</script>
+
+</body>
+</html>

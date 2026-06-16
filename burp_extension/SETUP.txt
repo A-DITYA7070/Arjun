@@ -1,0 +1,64 @@
+ARJUN Scanner - Burp Suite Extension Setup
+==========================================
+
+STEP 1: Configure Jython in Burp
+---------------------------------
+1. Download Jython standalone JAR:
+   https://www.jython.org/download (jython-standalone-2.7.3.jar)
+
+2. In Burp Suite:
+   Extensions > Extension Settings > Python Environment
+   > Set "Location of Jython standalone JAR file" to the downloaded JAR
+
+STEP 2: Start ARJUN API Server
+-------------------------------
+Open a terminal in the ARJUN project directory:
+
+   python main.py server
+
+This starts the API on http://127.0.0.1:8888
+Keep this terminal running.
+
+STEP 3: Load the Extension
+---------------------------
+1. In Burp Suite:
+   Extensions > Installed > Add
+2. Extension type: Python
+3. Extension file: Browse to burp_extension/arjun_burp.py
+4. Click Next
+
+STEP 4: Use the Scanner
+------------------------
+1. Go to the "ARJUN" tab in Burp
+2. Enter your target URL
+3. Configure options (LLM provider, proxy settings)
+4. Click "Launch Scan"
+5. Watch live stats update as the scan runs
+6. Click on findings to see full details
+
+DASHBOARD FEATURES
+------------------
+- Live severity breakdown (Critical/High/Medium/Low/Info)
+- Real-time scan progress updates
+- Findings table sorted by severity
+- Click any finding for full details (description, evidence, remediation)
+- Nuclei validation status per finding
+- Suppressed instance count
+
+API ENDPOINTS (for custom integrations)
+---------------------------------------
+GET  /health                     - Health check
+POST /scan                       - Launch scan
+GET  /burp/scans                 - List all scans
+GET  /burp/scan/{id}             - Full dashboard data
+GET  /burp/scan/{id}/status      - Lightweight status poll
+GET  /burp/scan/{id}/findings    - Findings (filterable by severity)
+GET  /scans                      - DB scan history
+GET  /tools                      - List available tools
+
+NOTES
+-----
+- ARJUN API must be running before using the Burp extension
+- All scan traffic goes through Burp's proxy (127.0.0.1:8080)
+- The extension polls every 2 seconds during active scans
+- Findings are persisted in SQLite (arjun_scans.db)

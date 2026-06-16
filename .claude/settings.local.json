@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ' *)",
+      "Bash(python -m aiscan.questionnaire.questions)",
+      "Bash(python main.py show-questions)",
+      "Bash(grep -E \"^d|\\\\.py$|\\\\.md$|\\\\.txt$|\\\\.json$|\\\\.yaml$\")",
+      "Bash(python -m pytest tests/unit/test_config.py tests/unit/test_backend_interface.py tests/unit/test_multi_provider.py -v --tb=short)",
+      "Bash(uv run *)",
+      "Bash(where python *)",
+      "Bash(C:\\\\Users\\\\AdityaRaj\\\\anaconda3\\\\python.exe -m pytest tests/unit/test_config.py tests/unit/test_backend_interface.py tests/unit/test_multi_provider.py -v --tb=short)",
+      "Read(//c/c/Aditya/VA/Web2.0/TOOLS/PentestGPT/**)",
+      "Read(//c/c/Aditya/VA/Web2.0/TOOLS/PentestGPT/PentestGPT/**)",
+      "PowerShell(Get-Command uv -ErrorAction SilentlyContinue)",
+      "PowerShell(cd \"C:\\\\Aditya\\\\VA\\\\Web2.0\\\\TOOLS\\\\PentestGPT\\\\PentestGPT\"; $env:PYTHONPATH = \".\"; python -m pytest tests/unit/test_config.py tests/unit/test_backend_interface.py tests/unit/test_multi_provider.py -v --tb=short 2>&1)",
+      "Bash(pip install *)",
+      "Bash(python -c \"import anthropic, tweepy, feedparser, schedule, dotenv; print\\('All imports OK'\\)\")",
+      "Bash(python -c \"import litellm; print\\('litellm OK'\\)\")",
+      "Bash(ollama list *)",
+      "Bash(python agent.py --dry-run)",
+      "Bash(python agent.py --once)"
+    ]
+  }
+}
